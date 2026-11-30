@@ -6,7 +6,7 @@ class Pgplot < Formula
   mirror "https://gentoo.osuosl.org/distfiles/pgplot522.tar.gz"
   version "5.2.2"
   sha256 "a5799ff719a510d84d26df4ae7409ae61fe66477e3f1e8820422a9a4727a5be4"
-  revision 14
+  revision 15
 
   depends_on "gawk" # for makedocs (apparently system-defaul awk won't work after catalina)
   # GCC 16 no longer has Intel macOS bottles; GCC 15 still does.
@@ -56,6 +56,11 @@ class Pgplot < Formula
     if MacOS.version >= :ventura
       ENV.append "CPPFLAGS", "-mmacosx-version-min=12.4"
     end
+
+    # Match gfortran's hidden CHARACTER length type (GCC 8 and later).
+    # https://github.com/astroumd/pgplot/pull/7
+    inreplace "cpg/pgbind.c", 'fprintf(wfile, "  int len_%s = ',
+              'fprintf(wfile, "  size_t len_%s = '
 
     # re-hardcode the share dir
     inreplace "src/grgfil.f", "/usr/local/pgplot", share
@@ -154,10 +159,16 @@ class Pgplot < Formula
               #include <stdio.h>
               #include <stdlib.h>
               #include <math.h>
+              #include <string.h>
       #{"  "}
               int main()
               {
                 int i;
+                char version[64];
+                int version_length = sizeof(version);
+                cpgqinf("VERSION", version, &version_length);
+                if (version_length != 6 || strcmp(version, "v5.2.2") != 0)
+                  return EXIT_FAILURE;
                 static float xs[] = {1.0, 2.0, 3.0, 4.0, 5.0 };
                 static float ys[] = {1.0, 4.0, 9.0, 16.0, 25.0 };
                 float xr[60], yr[60];
